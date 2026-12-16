@@ -307,6 +307,15 @@ const ST_L={active:['نشط','active'],soon:['ينتهي قريبًا','soon'],e
 
 /* ============ الثوابت والحالة ============ */
 const LS_CFG='bsr_fb_cfg', LS_DATA='bsr_data_v1';
+const DEFAULT_CFG={
+  apiKey:"AIzaSyCrPGYNc6O3eSQ3oFFrBfWnRrCeduXmfos",
+  authDomain:"pay-bashar-alalusi.firebaseapp.com",
+  projectId:"pay-bashar-alalusi",
+  storageBucket:"pay-bashar-alalusi.firebasestorage.app",
+  messagingSenderId:"754602701065",
+  appId:"1:754602701065:web:0085251b075a1d036923d8",
+  measurementId:"G-4K4XVJD3Z6"
+};
 const DEF_SET={bizName:'بشار الالوسي حسابات',currency:'د.ع',warnDays:7,
  packages:[{id:'p1',name:'شهري',days:30,price:15000},{id:'p2',name:'3 أشهر',days:90,price:45000},{id:'p3',name:'6 أشهر',days:180,price:85000},{id:'p4',name:'سنوي',days:365,price:160000}],
  areas:['المركز','حي الضباط','الكرادة'],methods:['نقدًا','زين كاش','آسيا حوالة','حوالة']};
@@ -353,7 +362,7 @@ async function saveSet(){
 }
 
 /* ============ السحابة (Firebase) ============ */
-function getCfg(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return (c&&c.apiKey&&c.projectId)?c:null}catch(e){return null}}
+function getCfg(){try{const c=JSON.parse(localStorage.getItem(LS_CFG)||'null');return (c&&c.apiKey&&c.projectId)?c:DEFAULT_CFG}catch(e){return DEFAULT_CFG}}
 async function initCloud(){
   const cfg=getCfg();if(!cfg)return false;
   try{
@@ -370,7 +379,7 @@ async function initCloud(){
     return true;
   }catch(e){console.error(e);toast('فشل الاتصال بالسحابة: '+(e.message||e));return false;}
 }
-function watchAuth(){FB.A.onAuthStateChanged(FB.auth,u=>{if(u)enter(u);else showLogin();})}
+function watchAuth(){FB.U.onAuthStateChanged(FB.auth,u=>{if(u)enter(u);else showLogin();})}
 function enter(u){
   S.user={uid:u.uid,name:u.displayName||u.email||'مستخدم',email:u.email||'',photo:u.photoURL||''};
   S.mode='cloud';
@@ -410,11 +419,11 @@ function updCloudBadge(){
 function setSync(on){const d=$('#syncDot');d.className='dot '+(on?'on':'off');d.title=on?'متزامن سحابيًا':'وضع محلي';}
 async function googleLogin(){
   if(!FB){toast('يجب إعداد Firebase أولًا');openSetup();return;}
-  try{await FB.A.signInWithPopup(FB.auth,FB.prov);}
+  try{await FB.U.signInWithPopup(FB.auth,FB.prov);}
   catch(e){
     const c=e.code||'';
     if(c.includes('popup-blocked')||c.includes('popup-closed')||c.includes('cancelled-popup')){
-      try{await FB.A.signInWithRedirect(FB.auth,FB.prov);}catch(e2){toast('تعذّر تسجيل الدخول: '+(e2.code||e2.message));}
+      try{await FB.U.signInWithRedirect(FB.auth,FB.prov);}catch(e2){toast('تعذّر تسجيل الدخول: '+(e2.code||e2.message));}
     }else if(c.includes('unauthorized-domain'))toast('النطاق غير مضاف في Firebase → Authentication → Settings → Authorized domains');
     else if(c==='auth/operation-not-allowed')toast('فعّل تسجيل الدخول بجوجل من Firebase Console');
     else if(c==='auth/network-request-failed')toast('تحقق من اتصال الإنترنت');
@@ -422,7 +431,7 @@ async function googleLogin(){
   }
 }
 async function doLogout(){
-  if(S.mode==='cloud'&&FB){try{await FB.A.signOut(FB.auth)}catch(e){}location.reload();}
+  if(S.mode==='cloud'&&FB){try{await FB.U.signOut(FB.auth)}catch(e){}location.reload();}
   else location.reload();
 }
 function demoLogin(){
