@@ -1231,14 +1231,20 @@ function bind(){
     '.binv-r2{display:grid;grid-template-columns:1fr 1fr;gap:.55rem}' +
     '.binv-chk{display:flex;gap:.5rem;align-items:center;font-size:.85rem;color:#2a2140;margin-top:.7rem;font-weight:700}' +
     '.binv-chk input{width:auto}' +
+    '.binv-ptitle{display:flex;justify-content:space-between;align-items:center;margin:.85rem 0 .45rem;font-size:.78rem;font-weight:800;color:#6D28D9}' +
+    '.binv-ptitle button{background:#EFE6FD;color:#6D28D9;border:0;border-radius:8px;padding:.32rem .65rem;font-weight:800;font-size:.72rem;font-family:inherit;cursor:pointer}' +
+    '.binv-prow{display:grid;grid-template-columns:1.05fr .8fr .7fr 1fr auto;gap:.3rem;align-items:center;margin-bottom:.35rem}' +
+    '.binv-prow input{padding:.42rem .45rem!important;font-size:.78rem!important;border-radius:8px!important}' +
+    '.binv-prow .pr-del{background:#FEE9EC;color:#DC2626;border:0;border-radius:8px;width:34px;height:34px;font-size:.85rem;cursor:pointer;padding:0}' +
     '.binp-view{margin:.7rem 0;border:1.5px solid #E7DCFA;border-radius:14px;background:#F6F2FC;padding:.6rem;position:relative}' +
     '.binp-view img{width:100%;display:block;border-radius:10px;box-shadow:0 4px 14px rgba(76,29,149,.15)}' +
     '.binp-view .ldg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(246,242,252,.72);color:#6D28D9;font-weight:800;font-size:.85rem;border-radius:12px}' +
     '.binp-view .hint{font-size:.7rem;color:#A59BC7;text-align:center;margin-top:.45rem}' +
-    '.binv-foot{display:grid;grid-template-columns:1fr 1fr;gap:.55rem;padding:.7rem .9rem calc(.8rem + env(safe-area-inset-bottom));border-top:1px solid #EFE9FA;background:#fff;flex-shrink:0}' +
+    '.binv-foot{display:grid;grid-template-columns:1fr 1fr 1fr;gap:.55rem;padding:.7rem .9rem calc(.8rem + env(safe-area-inset-bottom));border-top:1px solid #EFE9FA;background:#fff;flex-shrink:0}' +
     '.binv-foot button{padding:.72rem .5rem;border-radius:12px;font-weight:800;font-size:.85rem;font-family:inherit;cursor:pointer;border:0}' +
     '.binv-send{background:linear-gradient(135deg,#7C3AED,#A855F7);color:#fff;grid-column:1/-1;box-shadow:0 6px 16px rgba(124,58,237,.35)}' +
     '.binv-dl{background:#EFE6FD;color:#6D28D9}' +
+    '.binv-wa{background:#E7F8EE;color:#15803D}' +
     '.binv-pr{background:#F1F5FB;color:#334155}' +
     '.binv-foot button:disabled{opacity:.55}' +
     '.binv-toast{position:fixed;bottom:calc(5.8rem + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);background:#3B2A63;color:#fff;padding:.6rem 1.1rem;border-radius:12px;z-index:95;font-size:.85rem;opacity:0;transition:.25s;pointer-events:none;max-width:92vw;text-align:center;box-shadow:0 6px 18px rgba(59,42,99,.4);font-family:"Tajawal",system-ui,sans-serif}' +
@@ -1291,7 +1297,17 @@ function bind(){
 
   /* ==================== data access ==================== */
   var LS_DATA = 'bsr_data_v1', LS_INVCFG = 'bsr_inv_cfg';
-  var DEF_SET = { bizName: 'بشار الالوسي حسابات', currency: 'د.ع', warnDays: 7, methods: ['نقدًا', 'زين كاش', 'آسيا حوالة', 'حوالة'] };
+  /* fixed brand name — always shown on the invoice, not editable */
+  var BRAND = 'بشار الالوسي لخدمات الانترنت';
+  var DEF_SET = { bizName: BRAND, currency: 'د.ع', warnDays: 7, methods: ['نقدًا', 'زين كاش', 'آسيا حوالة', 'حوالة'] };
+  /* manual status override (edited before sending) */
+  function manualStatus(mode, days) {
+    var n = Number(days) || 0;
+    if (mode === 'expired') return { k: 'expired', lbl: 'منتهي', days: n, side: 'منتهي منذ ' + n + ' يومًا' };
+    if (mode === 'soon') return { k: 'soon', lbl: 'ينتهي قريبًا', days: n, side: 'ينتهي خلال ' + n + ' يومًا' };
+    if (mode === 'active') return { k: 'active', lbl: 'نشط', days: n, side: 'متبقي ' + n + ' يومًا' };
+    return readStatus('', 7);
+  }
   function getInvCfg() {
     try { return JSON.parse(localStorage.getItem(LS_INVCFG) || '{}') || {}; } catch (e) { return {}; }
   }
@@ -1376,11 +1392,12 @@ function bind(){
     var cfg = getInvCfg();
     var no = 'INV-' + todayStr().replace(/-/g, '') + '-' + String(100 + Math.floor(Math.random() * 900));
     return {
-      kind: 'inv', bizName: stt.bizName || DEF_SET.bizName, bizPhone: cfg.bizPhone || '',
+      kind: 'inv', bizName: BRAND, bizPhone: cfg.bizPhone || '',
       invNo: no, name: s.name || '', phone: s.phone || '', area: s.area || '', pkg: s.pkg || '',
       month: monthLbl(monthKey(todayStr())), price: Number(s.price) || 0,
       start: s.start || todayStr(), end: s.end || todayStr(),
       due: due, notes: s.notes || '', showPays: true,
+      issueDate: todayStr(), statusMode: 'auto', statusDays: status.days,
       pays: pays, tot: tot, status: status, currency: stt.currency || DEF_SET.currency
     };
   }
@@ -1391,7 +1408,7 @@ function bind(){
     if (!no || no === 'RC-') no = 'RC-' + todayStr().replace(/-/g, '');
     var cfg = getInvCfg();
     return {
-      kind: 'rcp', bizName: stt.bizName || DEF_SET.bizName, bizPhone: cfg.bizPhone || '',
+      kind: 'rcp', bizName: BRAND, bizPhone: cfg.bizPhone || '',
       rcNo: no, date: p.date || todayStr(), name: p.subName || s.name || '',
       phone: s.phone || '', area: s.area || '', pkg: s.pkg || '',
       start: s.start || '', end: s.end || '',
@@ -1404,7 +1421,7 @@ function bind(){
   function docHeader(o, tagTitle, metaHtml) {
     return '<div class="binv-hd">' +
       '<div class="binv-brand">' + logoBox('binv-logo') +
-      '<div><div class="binv-bname">' + esc(o.bizName || 'بشار الالوسي حسابات') + '</div>' +
+      '<div><div class="binv-bname">' + esc(o.bizName || BRAND) + '</div>' +
       '<div class="binv-bsub"><span class="dot"></span>خدمة إنترنت واشتراكات</div></div></div>' +
       '<div class="binv-ttlbox"><div class="binv-tag">' + esc(tagTitle) + '</div>' +
       (metaHtml ? '<div class="binv-meta">' + metaHtml + '</div>' : '') +
@@ -1417,8 +1434,8 @@ function bind(){
     var mini = LOGO ? '<img class="mini-logo" src="' + LOGO + '" alt="">' : '';
     return '<div class="binv-ft"><div class="thx">شكرًا لتعاملكم معنا 🌹</div>' + ctc +
       '<div class="bar"></div>' +
-      '<div class="gen">صُدرت إلكترونيًا بواسطة تطبيق ' + esc(o.bizName || 'بشار الالوسي حسابات') +
-      ' — ' + dateLbl(todayStr()) + mini + '</div></div>';
+      '<div class="gen">صُدرت إلكترونيًا بواسطة تطبيق ' + esc(o.bizName || BRAND) +
+      ' — ' + dateLbl(o.issueDate || o.date || todayStr()) + mini + '</div></div>';
   }
   function subStrip(o) {
     function cell(l, v) {
@@ -1449,7 +1466,7 @@ function bind(){
   function buildInvoiceHtml(o) {
     var status = o.status || readStatus(o.end, 7);
     var dueN = Number(o.due) || 0;
-    var meta = '<span>رقم الفاتورة: <b>' + esc(o.invNo || '—') + '</b></span><span>التاريخ: <b>' + dateLbl(todayStr()) + '</b></span>';
+    var meta = '<span>رقم الفاتورة: <b>' + esc(o.invNo || '—') + '</b></span><span>التاريخ: <b>' + dateLbl(o.issueDate || todayStr()) + '</b></span>';
     var dueBand = dueN > 0
       ? '<div class="binv-due"><div class="t">⚠️ المبلغ المستحق للتجديد</div><div class="a">' + fmt(dueN) + ' ' + esc(o.currency) + '</div><div class="side">' + esc(status.side) + '</div></div>'
       : '<div class="binv-due zero"><div class="t">✅ لا يوجد مبلغ مستحق — الاشتراك ساري</div><div class="a">0 ' + esc(o.currency) + '</div><div class="side">' + esc(status.side) + '</div></div>';
@@ -1495,6 +1512,42 @@ function bind(){
     return '<div class="binv-doc">' + docHeader(o, '🧾 وصل استلام', meta) +
       '<div class="binv-body">' + body + '</div>' + docFooter(o) + '</div>';
   }
+  /* WhatsApp text built from the EDITED invoice (sent before/after the PDF) */
+  function buildWaMsg(o) {
+    var cur = o.currency || '';
+    var st = o.status || readStatus(o.end, 7);
+    var L = [];
+    L.push('*' + (o.bizName || BRAND) + '*');
+    L.push('🧾 *فاتورة اشتراك' + (o.month ? ' — ' + o.month : '') + '*');
+    L.push('');
+    L.push('👤 الاسم: ' + (o.name || '—'));
+    if (o.phone) L.push('📞 الهاتف: ' + String(o.phone));
+    if (o.area) L.push('📍 المنطقة: ' + o.area);
+    if (o.pkg) L.push('📦 الباقة: ' + o.pkg);
+    L.push('💰 السعر: ' + fmt(o.price) + (cur ? ' ' + cur : ''));
+    L.push('🔢 رقم الفاتورة: ' + (o.invNo || '—'));
+    L.push('🗓 تاريخ الإصدار: ' + dateLbl(o.issueDate || todayStr()));
+    L.push('');
+    L.push('📅 من ' + dateLbl(o.start) + ' إلى ' + dateLbl(o.end));
+    L.push('🔁 الحالة: ' + (st.lbl || '—') + (st.side ? ' — ' + st.side : ''));
+    var dueN = Number(o.due) || 0;
+    L.push(dueN > 0 ? '⚠️ *المبلغ المستحق: ' + fmt(dueN) + (cur ? ' ' + cur : '') + '*'
+                    : '✅ لا يوجد مبلغ مستحق');
+    L.push('📈 إجمالي المدفوع: ' + fmt(o.tot) + (cur ? ' ' + cur : ''));
+    if (o.showPays && o.pays && o.pays.length) {
+      L.push('');
+      L.push('💵 الدفعات:');
+      for (var i = 0; i < o.pays.length; i++) {
+        var p = o.pays[i];
+        L.push((i + 1) + ') ' + dateLbl(p.date) + ' | ' + (p.method || '—') + ' | '
+          + fmt(p.amount) + (cur ? ' ' + cur : '') + (p.note ? ' | ' + p.note : ''));
+      }
+    }
+    if (o.notes) { L.push(''); L.push('📝 ملاحظات: ' + o.notes); }
+    L.push('');
+    L.push('شكرًا لتعاملكم معنا 🌹');
+    return L.join('\n');
+  }
   function pdfName(kind, o) {
     var base = kind === 'inv' ? ('فاتورة-' + (o.name || 'مشترك')) : ('وصل-استلام-' + (o.name || ''));
     base = String(base).replace(/[\\/:*?"<>|\n\r\t]/g, '-').replace(/\s+/g, '-');
@@ -1505,6 +1558,7 @@ function bind(){
   var API = {
     buildInvoiceHtml: buildInvoiceHtml, buildReceiptHtml: buildReceiptHtml,
     invDefaults: invDefaults, rcpDefaults: rcpDefaults, readStatus: readStatus,
+    manualStatus: manualStatus, buildWaMsg: buildWaMsg, BRAND: BRAND,
     fmt: fmt, dateLbl: dateLbl, monthLbl: monthLbl, pdfName: pdfName, esc: esc
   };
   if (typeof window === 'undefined' && typeof module !== 'undefined') {
@@ -1686,8 +1740,8 @@ function bind(){
           return '<option value="' + m + ' ' + new Date().getFullYear() + '">';
         }).join('') + '</datalist>' +
         '<div class="binv-r2">' +
-        fld('biBiz', 'اسم العمل (الشعار النصي)', ED.bizName) +
-        fld('biBizPh', 'هاتف العمل (يظهر أسفل الفاتورة)', ED.bizPhone, 'dir="ltr" style="text-align:right" inputmode="tel"') +
+        fld('biDate', 'تاريخ إصدار الفاتورة', ED.issueDate || todayStr(), 'type="date"') +
+        fld('biCur', 'العملة', ED.currency) +
         '</div>' +
         '<div class="binv-r2">' +
         fld('biName', 'اسم المشترك', ED.name) +
@@ -1695,7 +1749,7 @@ function bind(){
         '</div>' +
         '<div class="binv-r2">' +
         fld('biArea', 'المنطقة', ED.area) +
-        fld('biPkg', 'الباقة', ED.pkg) +
+        fld('biPkg', 'الباقة / البروفايل', ED.pkg) +
         '</div>' +
         '<div class="binv-r2">' +
         fld('biPrice', 'السعر', ED.price, 'type="number" inputmode="numeric"') +
@@ -1705,16 +1759,30 @@ function bind(){
         fld('biStart', 'من تاريخ', ED.start, 'type="date"') +
         fld('biEnd', 'إلى تاريخ', ED.end, 'type="date"') +
         '</div>' +
-        '<label for="biNotes">ملاحظات</label>' +
+        '<div class="binv-r2">' +
+        '<div><label for="biStatus">الحالة</label><select id="biStatus">' +
+        [['auto', 'تلقائي (حسب التاريخ)'], ['active', 'نشط'], ['soon', 'ينتهي قريبًا'], ['expired', 'منتهي']].map(function (x) {
+          return '<option value="' + x[0] + '" ' + ((ED.statusMode || 'auto') === x[0] ? 'selected' : '') + '>' + x[1] + '</option>';
+        }).join('') + '</select></div>' +
+        fld('biDays', 'الأيام (للحالة اليدوية)', ED.statusDays != null ? ED.statusDays : 0, 'type="number" inputmode="numeric"') +
+        '</div>' +
+        fld('biBizPh', 'هاتف العمل (يظهر أسفل الفاتورة)', ED.bizPhone, 'dir="ltr" style="text-align:right" inputmode="tel"') +
+        '<div class="binv-ptitle"><span>💵 سجل الدفعات — قابل للتعديل بالكامل</span>' +
+        '<button type="button" id="biPayAdd">➕ دفعة جديدة</button></div>' +
+        '<datalist id="biMdl">' + methods.map(function (m) {
+          return '<option value="' + esc(m) + '">';
+        }).join('') + '</datalist>' +
+        '<div id="biPays"></div>' +
+        '<label for="biNotes">ملاحظات (تظهر داخل الفاتورة)</label>' +
         '<textarea id="biNotes" rows="2">' + esc(ED.notes) + '</textarea>' +
-        '<label class="binv-chk"><input type="checkbox" id="biShowPays" ' + (ED.showPays ? 'checked' : '') + '> إظهار سجل الدفعات (' + ED.pays.length + ')</label>';
+        '<label class="binv-chk"><input type="checkbox" id="biShowPays" ' + (ED.showPays ? 'checked' : '') + '> إظهار جدول الدفعات في الفاتورة</label>';
     } else {
       h += '<div class="binv-r2">' +
         fld('brNo', 'رقم الوصل', ED.rcNo) +
         fld('brDate', 'تاريخ الوصل', ED.date, 'type="date"') +
         '</div>' +
         '<div class="binv-r2">' +
-        fld('brBiz', 'اسم العمل', ED.bizName) +
+        fld('brCur', 'العملة', ED.currency) +
         fld('brBizPh', 'هاتف العمل', ED.bizPhone, 'dir="ltr" style="text-align:right" inputmode="tel"') +
         '</div>' +
         '<div class="binv-r2">' +
@@ -1742,12 +1810,13 @@ function bind(){
     h += '<div class="binp-view" id="binpView">' +
       '<img id="binpImg" alt="معاينة الفاتورة">' +
       '<div class="ldg" id="binpLdg" style="display:none">جارٍ تجهيز المعاينة…</div>' +
-      '<div class="hint">هذه هي المعاينة الحقيقية للفاتورة التي ستُرسل PDF — عدّل الحقول أعلاه ثم أرسل</div>' +
+      '<div class="hint">هذه هي المعاينة الحقيقية للفاتورة التي ستُرسل PDF — عدّل أي حقل أعلاه وستتحدث المعاينة تلقائيًا</div>' +
       '</div>' +
       '</div>' +
       '<div class="binv-foot">' +
       '<button class="binv-send" id="binvSend">📤 إرسال PDF واتساب للمشترك</button>' +
       '<button class="binv-dl" id="binvDl">⬇️ تحميل PDF</button>' +
+      '<button class="binv-wa" id="binvWa">💬 إرسال نص واتساب</button>' +
       '<button class="binv-pr" id="binvPr">🖨️ طباعة</button>' +
       '</div></div></div>';
     var dv = document.createElement('div');
@@ -1758,12 +1827,59 @@ function bind(){
     ov.addEventListener('click', function (e) { if (e.target === ov) closeModal(); });
     var inputs = ov.querySelectorAll('input,select,textarea');
     for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].closest && inputs[i].closest('#biPays')) continue; // rows get delegated listeners
       inputs[i].addEventListener('input', debouncedRefresh);
       inputs[i].addEventListener('change', debouncedRefresh);
     }
+    var stSel = ov.querySelector('#biStatus');
+    if (stSel) stSel.addEventListener('change', function () {
+      var dy = ov.querySelector('#biDays');
+      if (dy && stSel.value !== 'auto') {
+        var st = readStatus(String(gv('biEnd') || ED.end), ED.d.settings.warnDays);
+        dy.value = stSel.value === 'expired' && st.k !== 'expired' ? 0 : st.days;
+      }
+      debouncedRefresh();
+    });
+    var pbox = ov.querySelector('#biPays');
+    if (pbox) {
+      pbox.addEventListener('click', function (e) {
+        var del = e.target.closest ? e.target.closest('.pr-del') : null;
+        if (del) {
+          var row = del.closest('.binv-prow');
+          if (row) row.remove();
+          debouncedRefresh();
+          return;
+        }
+      });
+      pbox.addEventListener('input', debouncedRefresh);
+      pbox.addEventListener('change', debouncedRefresh);
+    }
+    var addBtn = ov.querySelector('#biPayAdd');   // the add button sits outside #biPays
+    if (addBtn) addBtn.addEventListener('click', function () {
+      addPayRow({ date: todayStr() });
+      debouncedRefresh();
+    });
+    if (inv && ED.pays && ED.pays.length) {
+      for (var j = 0; j < ED.pays.length; j++) addPayRow(ED.pays[j]);
+    }
     ov.querySelector('#binvSend').onclick = function () { deliverPdf(); };
     ov.querySelector('#binvDl').onclick = function () { downloadPdf(); };
+    ov.querySelector('#binvWa').onclick = function () { sendWaText(); };
     ov.querySelector('#binvPr').onclick = function () { printDoc(); };
+    function gv(id) { var el = ov.querySelector('#' + id); return el ? el.value : ''; }
+  }
+  function addPayRow(p) {
+    var box = document.getElementById('biPays');
+    if (!box) return;
+    var div = document.createElement('div');
+    div.className = 'binv-prow';
+    div.innerHTML =
+      '<input type="date" class="pr-date" value="' + esc(p.date || '') + '">' +
+      '<input class="pr-method" list="biMdl" placeholder="الطريقة" value="' + esc(p.method || '') + '">' +
+      '<input type="number" inputmode="numeric" class="pr-amt" placeholder="المبلغ" value="' + esc(p.amount != null ? p.amount : '') + '">' +
+      '<input class="pr-note" placeholder="ملاحظة" value="' + esc(p.note || '') + '">' +
+      '<button type="button" class="pr-del" title="حذف الدفعة">🗑</button>';
+    box.appendChild(div);
   }
   function debouncedRefresh() {
     clearTimeout(debouncedRefresh._t);
@@ -1776,15 +1892,34 @@ function bind(){
     };
     var o = JSON.parse(JSON.stringify(ED));
     if (ED.kind === 'inv') {
-      o.invNo = g('biNo'); o.month = g('biMonth'); o.bizName = g('biBiz'); o.bizPhone = g('biBizPh');
+      o.invNo = g('biNo'); o.month = g('biMonth'); o.bizPhone = g('biBizPh');
+      o.issueDate = g('biDate') || todayStr(); o.currency = g('biCur');
       o.name = g('biName'); o.phone = g('biPhone'); o.area = g('biArea'); o.pkg = g('biPkg');
       o.price = +g('biPrice') || 0; o.due = +g('biDue') || 0;
       o.start = g('biStart'); o.end = g('biEnd'); o.notes = g('biNotes');
       var sp = document.querySelector('#binvOv #biShowPays');
       o.showPays = sp ? sp.checked : true;
-      o.status = readStatus(o.end, ED.d.settings.warnDays);
+      o.statusMode = g('biStatus') || 'auto';
+      o.statusDays = +g('biDays') || 0;
+      o.status = o.statusMode === 'auto'
+        ? readStatus(o.end, ED.d.settings.warnDays)
+        : manualStatus(o.statusMode, o.statusDays);
+      var prows = document.querySelectorAll('#binvOv #biPays .binv-prow');
+      var pays = [], tot = 0;
+      for (var i = 0; i < prows.length; i++) {
+        var r = prows[i];
+        var am = +(r.querySelector('.pr-amt').value) || 0;
+        pays.push({
+          date: r.querySelector('.pr-date').value,
+          method: r.querySelector('.pr-method').value,
+          amount: am,
+          note: r.querySelector('.pr-note').value
+        });
+        tot += am;
+      }
+      o.pays = pays; o.tot = tot;
     } else {
-      o.rcNo = g('brNo'); o.date = g('brDate'); o.bizName = g('brBiz'); o.bizPhone = g('brBizPh');
+      o.rcNo = g('brNo'); o.date = g('brDate'); o.bizPhone = g('brBizPh'); o.currency = g('brCur');
       o.name = g('brName'); o.phone = g('brPhone'); o.area = g('brArea'); o.pkg = g('brPkg');
       o.amount = +g('brAmount') || 0; o.method = g('brMethod');
       o.start = g('brStart'); o.end = g('brEnd'); o.note = g('brNote');
@@ -1808,7 +1943,7 @@ function bind(){
       var img = document.querySelector('#binvOv #binpImg');
       if (img) img.src = cv.toDataURL('image/jpeg', 0.86);
     } catch (e) {
-      toastB('تعذر تجهيز المعاينة — تأكد من الاتصال بالإنترنت');
+      toastB('تعذر تجهيز المعاينة: ' + (e && (e.message || e)) + ' — تأكد من الاتصال بالإنترنت');
     } finally {
       if (ldg) ldg.style.display = 'none';
       busy = false;
@@ -1882,6 +2017,18 @@ function bind(){
   }
 
   /* ---------- buttons injection ---------- */
+  function sendWaText() {
+    if (!ED) return;
+    var o = readForm();
+    saveCfg(o);
+    var dig = String(o.phone || '').replace(/\D/g, '');
+    if (!dig) { toastB('لا يوجد رقم هاتف — عدّل حقل هاتف المشترك أولًا'); return; }
+    if (dig.indexOf('00') === 0) dig = dig.slice(2);
+    if (dig.indexOf('0') === 0) dig = '964' + dig.slice(1);
+    var url = 'https://wa.me/' + dig + '?text=' + encodeURIComponent(buildWaMsg(o));
+    try { location.href = url; } catch (e) { toastB('تعذر فتح واتساب'); }
+  }
+
   function ensureProfileBtn() {
     var acts = document.querySelector('#profBody .acts');
     if (!acts) return;
